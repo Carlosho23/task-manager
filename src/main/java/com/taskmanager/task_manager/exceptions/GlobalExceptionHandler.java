@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.NoSuchElementException;
 
 @Log4j2
 @ControllerAdvice
@@ -19,6 +20,27 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorRecordResponse> handleNotFoundException(NotFoundException ex) {
         var errorRecordResponse = new ErrorRecordResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage(), null);
         log.error("NotFoundException message: {} ", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorRecordResponse);
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ErrorRecordResponse> handleForbiddenException(ForbiddenException ex) {
+        var errorRecordResponse = new ErrorRecordResponse(HttpStatus.FORBIDDEN.value(), ex.getMessage(), null);
+        log.error("ForbiddenException message: {} ", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorRecordResponse);
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ErrorRecordResponse> handleConflictException(ConflictException ex) {
+        var errorRecordResponse = new ErrorRecordResponse(HttpStatus.CONFLICT.value(), ex.getMessage(), null);
+        log.error("ConflictException message: {} ", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorRecordResponse);
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<ErrorRecordResponse> handleNoSuchElementException(NoSuchElementException ex) {
+        var errorRecordResponse = new ErrorRecordResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage(), null);
+        log.error("NoSuchElementException message: {} ", ex.getMessage());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorRecordResponse);
     }
 
