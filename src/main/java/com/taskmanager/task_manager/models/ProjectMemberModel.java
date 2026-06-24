@@ -34,7 +34,7 @@ public class ProjectMemberModel implements Serializable {
     @JoinColumn(name = "project_id")
     private ProjectModel project;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @MapsId("userId")
     @JoinColumn(name = "user_id")
     private UserModel user;

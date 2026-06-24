@@ -25,7 +25,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class WebSecurityConfig {
 
     private static final String[] AUTH_WHITELIST = {
-            "/auth/**"
+            "/auth/**",
+            "/swagger-ui.html",
+            "/swagger-ui/**",
+            "/api-docs/**"
     };
 
     final UserDetailsServiceImpl userDetailsService;

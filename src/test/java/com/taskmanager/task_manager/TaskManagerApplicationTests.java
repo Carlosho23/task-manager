@@ -1,13 +1,11 @@
 package com.taskmanager.task_manager;
 
+import com.taskmanager.task_manager.integration.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class TaskManagerApplicationTests {
+class TaskManagerApplicationTests extends AbstractIntegrationTest {
 
-	@Test
-	void contextLoads() {
-	}
-
+    @Test
+    void contextLoads() {
+    }
 }

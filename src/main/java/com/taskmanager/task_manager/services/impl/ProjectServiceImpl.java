@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -58,6 +59,7 @@ public class ProjectServiceImpl implements ProjectService {
     }
 
     @Override
+    @Transactional
     public Page<ProjectModel> findAllByMember(UUID userId, Pageable pageable) {
         return projectRepository.findAllByMemberUserId(userId, pageable);
     }
@@ -142,6 +144,13 @@ public class ProjectServiceImpl implements ProjectService {
         }
 
         projectMemberRepository.deleteById(memberKey);
+    }
+
+    @Override
+    @Transactional
+    public List<ProjectMemberModel> getMembers(UUID projectId, UUID currentUserId) {
+        findById(projectId, currentUserId);
+        return projectMemberRepository.findByIdProjectId(projectId);
     }
 
     private void requireAdminRole(UUID projectId, UUID userId, String errorMessage) {

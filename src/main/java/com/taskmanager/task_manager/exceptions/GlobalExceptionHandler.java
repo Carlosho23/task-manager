@@ -37,6 +37,13 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(errorRecordResponse);
     }
 
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ErrorRecordResponse> handleBusinessException(BusinessException ex) {
+        var errorRecordResponse = new ErrorRecordResponse(HttpStatus.UNPROCESSABLE_ENTITY.value(), ex.getMessage(), null);
+        log.error("BusinessException message: {} ", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(errorRecordResponse);
+    }
+
     @ExceptionHandler(NoSuchElementException.class)
     public ResponseEntity<ErrorRecordResponse> handleNoSuchElementException(NoSuchElementException ex) {
         var errorRecordResponse = new ErrorRecordResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage(), null);

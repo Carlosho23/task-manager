@@ -40,7 +40,7 @@ public class ProjectModel extends RepresentationModel<ProjectModel> implements S
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "owner_id", nullable = false)
     private UserModel owner;
 
