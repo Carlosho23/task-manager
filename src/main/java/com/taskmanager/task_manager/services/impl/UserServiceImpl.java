@@ -56,22 +56,23 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserModel registerUser(UserRecordDto userRecordDto) {
         var userModel = new UserModel();
+        // BeanUtils copia username, email e fullName; password é sobrescrita logo abaixo
         BeanUtils.copyProperties(userRecordDto, userModel);
         userModel.setUserStatus(UserStatus.ACTIVE);
         userModel.setUserType(UserType.MEMBER);
         userModel.setCreationDate(LocalDateTime.now(ZoneId.of("UTC")));
         userModel.setLastUpdateDate(LocalDateTime.now(ZoneId.of("UTC")));
+
+        // Senha nunca é salva em texto puro
         userModel.setPassword(passwordEncoder.encode(userModel.getPassword()));
         userModel.getRoles().add(roleService.findByRoleName(RoleType.ROLE_MEMBER));
 
         userRepository.save(userModel);
-
         return userModel;
     }
 
     @Override
     public boolean existsByUsername(String username) {
-
         return userRepository.existsByUsername(username);
     }
 
@@ -83,15 +84,16 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public UserModel updateUser(UserRecordDto userRecordDto, UserModel userModel) {
+        // Atualiza apenas o nome completo — username e email não mudam por esta rota
         userModel.setFullName(userRecordDto.fullName());
         userModel.setLastUpdateDate(LocalDateTime.now(ZoneId.of("UTC")));
         userRepository.save(userModel);
-
         return userModel;
     }
 
     @Override
     public UserModel updatePassword(UserRecordDto userRecordDto, UserModel userModel) {
+        // A validação da senha antiga acontece no controller antes de chegar aqui
         userModel.setPassword(passwordEncoder.encode(userRecordDto.password()));
         userModel.setLastUpdateDate(LocalDateTime.now(ZoneId.of("UTC")));
         return userRepository.save(userModel);
@@ -120,10 +122,11 @@ public class UserServiceImpl implements UserService {
         userModel.setCreationDate(LocalDateTime.now(ZoneId.of("UTC")));
         userModel.setLastUpdateDate(LocalDateTime.now(ZoneId.of("UTC")));
         userModel.setPassword(passwordEncoder.encode(userModel.getPassword()));
+
+        // Admin recebe ROLE_ADMIN além das permissões de MEMBER
         userModel.getRoles().add(roleService.findByRoleName(RoleType.ROLE_ADMIN));
 
         userRepository.save(userModel);
-
         return userModel;
     }
 }

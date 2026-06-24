@@ -46,7 +46,7 @@ public class ProjectServiceImpl implements ProjectService {
         project.setLastUpdateDate(LocalDateTime.now(ZoneId.of("UTC")));
         projectRepository.save(project);
 
-        // Owner is automatically added as ADMIN member
+        // Quem cria o projeto entra automaticamente como ADMIN
         var memberKey = new ProjectMemberKey(project.getProjectId(), ownerId);
         var member = new ProjectMemberModel();
         member.setId(memberKey);
@@ -61,6 +61,7 @@ public class ProjectServiceImpl implements ProjectService {
     @Override
     @Transactional
     public Page<ProjectModel> findAllByMember(UUID userId, Pageable pageable) {
+        // Retorna apenas projetos dos quais o usuário é membro, sem vazar projetos de outros
         return projectRepository.findAllByMemberUserId(userId, pageable);
     }
 
@@ -69,7 +70,8 @@ public class ProjectServiceImpl implements ProjectService {
         var project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new NotFoundException("Error: Project not found"));
 
-        // 404 instead of 403 — prevents project ID enumeration by non-members
+        // Retorna 404 mesmo quando o projeto existe mas o usuário não é membro —
+        // evita que um usuário descubra IDs de projetos alheios por enumeração
         if (!projectMemberRepository.existsById(new ProjectMemberKey(projectId, currentUserId))) {
             throw new NotFoundException("Error: Project not found");
         }
@@ -82,6 +84,7 @@ public class ProjectServiceImpl implements ProjectService {
     public ProjectModel updateProject(UUID projectId, ProjectRecordDto dto, UUID currentUserId) {
         var project = findById(projectId, currentUserId);
 
+        // Edição restrita a ADMIN; MEMBER pode ler mas não alterar
         requireAdminRole(projectId, currentUserId, "Only project admins can update the project");
 
         project.setName(dto.name());
@@ -96,6 +99,7 @@ public class ProjectServiceImpl implements ProjectService {
     public void deleteProject(UUID projectId, UUID currentUserId) {
         var project = findById(projectId, currentUserId);
 
+        // Exclusão exclusiva do dono — mesmo ADMIN não pode apagar o projeto de outro
         if (!project.getOwner().getUserId().equals(currentUserId)) {
             throw new ForbiddenException("Error: Only the project owner can delete the project");
         }
@@ -122,6 +126,7 @@ public class ProjectServiceImpl implements ProjectService {
         member.setId(memberKey);
         member.setProject(project);
         member.setUser(newUser);
+        // Se o papel não for informado, assume MEMBER por padrão
         member.setRole(dto.role() != null ? dto.role() : ProjectRole.MEMBER);
 
         return projectMemberRepository.save(member);
@@ -134,6 +139,7 @@ public class ProjectServiceImpl implements ProjectService {
 
         requireAdminRole(projectId, currentUserId, "Only project admins can remove members");
 
+        // Dono não pode ser removido — o projeto ficaria sem responsável
         if (project.getOwner().getUserId().equals(userId)) {
             throw new ForbiddenException("Error: Cannot remove the project owner");
         }
@@ -149,6 +155,7 @@ public class ProjectServiceImpl implements ProjectService {
     @Override
     @Transactional
     public List<ProjectMemberModel> getMembers(UUID projectId, UUID currentUserId) {
+        // Verifica acesso antes de listar — membro não enxerga projeto alheio
         findById(projectId, currentUserId);
         return projectMemberRepository.findByIdProjectId(projectId);
     }

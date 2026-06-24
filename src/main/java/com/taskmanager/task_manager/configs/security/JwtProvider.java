@@ -30,23 +30,27 @@ public class JwtProvider {
 
     public String generateJwt(Authentication authentication) {
         UserDetailsImpl userPrincipal = (UserDetailsImpl) authentication.getPrincipal();
+
+        // Subject é o userId (UUID) — evita expor username no token
         final String roles = userPrincipal.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority).collect(Collectors.joining(","));
+
         return Jwts.builder()
-                .subject((userPrincipal.getUserId().toString()))
+                .subject(userPrincipal.getUserId().toString())
                 .claim("roles", roles)
                 .issuedAt(new Date())
                 .expiration(new Date((new Date()).getTime() + jwtExpirationMs))
                 .signWith(getSecretKey())
                 .compact();
-
     }
 
     private SecretKey getSecretKey() {
+        // HMAC-SHA256 exige chave de no mínimo 32 bytes
         return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
     }
 
     public String getSubjectJwt(String token) {
+        // Retorna o userId gravado no subject do token
         return Jwts.parser()
                 .verifyWith(getSecretKey())
                 .build()
@@ -69,7 +73,8 @@ public class JwtProvider {
         } catch (UnsupportedJwtException e) {
             log.error("Unsupported JWT token: {}", e.getMessage());
         } catch (JwtException e) {
-            // Captura SignatureException e demais exceções da biblioteca jjwt
+            // SignatureException estende JwtException, não SecurityException do java.lang —
+            // catch genérico aqui captura assinatura inválida e demais erros da lib jjwt
             log.error("Invalid JWT signature or claims: {}", e.getMessage());
         } catch (IllegalArgumentException e) {
             log.error("JWT claims string is empty: {}", e.getMessage());

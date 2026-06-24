@@ -38,6 +38,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TaskServiceImpl implements TaskService {
 
+    // Valor fixo de WIP
     private static final int WIP_LIMIT = 5;
 
     final TaskRepository taskRepository;
@@ -50,7 +51,7 @@ public class TaskServiceImpl implements TaskService {
     @Transactional
     @CacheEvict(value = {"tasks", "taskReport"}, allEntries = true)
     public TaskModel createTask(UUID projectId, TaskRecordDto dto, UUID currentUserId) {
-        // Ensures caller is a member of the project
+        // findById já verifica se o usuário é membro do projeto; lança 404 se não for
         var project = projectService.findById(projectId, currentUserId);
 
         var creator = userRepository.findById(currentUserId)
@@ -58,11 +59,13 @@ public class TaskServiceImpl implements TaskService {
 
         UserModel assignee = null;
         if (dto.assigneeId() != null) {
+            // Responsável precisa ser membro do projeto, não só qualquer usuário do sistema
             validateProjectMember(projectId, dto.assigneeId(), "Assignee is not a member of this project");
             assignee = userRepository.findById(dto.assigneeId())
                     .orElseThrow(() -> new NotFoundException("Error: Assignee not found"));
         }
 
+        // Só valida WIP se a tarefa já nasce IN_PROGRESS com responsável definido
         if (dto.status() == TaskStatus.IN_PROGRESS && assignee != null) {
             validateWipLimit(projectId, dto.assigneeId());
         }
@@ -83,6 +86,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
+    // Cache por combinação de filtros — evita queries repetidas em listagens pesadas
     @Cacheable(value = "tasks", key = "#projectId + '-' + #status + '-' + #priority + '-' + #assigneeId + '-' + #pageable")
     public Page<TaskModel> findAll(UUID projectId, TaskStatus status, TaskPriority priority,
                                    UUID assigneeId, LocalDateTime dueDateFrom, LocalDateTime dueDateTo,
@@ -94,6 +98,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public TaskModel findById(UUID projectId, UUID taskId, UUID currentUserId) {
+        // Verifica acesso ao projeto antes de buscar a tarefa
         projectService.findById(projectId, currentUserId);
         return taskRepository.findByTaskIdAndProjectProjectId(taskId, projectId)
                 .orElseThrow(() -> new NotFoundException("Error: Task not found"));
@@ -105,6 +110,7 @@ public class TaskServiceImpl implements TaskService {
     public TaskModel updateTask(UUID projectId, UUID taskId, TaskRecordDto dto, UUID currentUserId) {
         var task = findById(projectId, taskId, currentUserId);
 
+        // Validações de negócio antes de qualquer alteração
         validateStatusTransition(task.getStatus(), dto.status());
         validateCriticalClose(task, dto.status(), projectId, currentUserId);
 
@@ -116,6 +122,8 @@ public class TaskServiceImpl implements TaskService {
         boolean assigneeChanging = !java.util.Objects.equals(
                 task.getAssignee() != null ? task.getAssignee().getUserId() : null, newAssigneeId);
 
+        // Só conta no WIP se o responsável mudou ou a tarefa não estava IN_PROGRESS antes;
+        // evita rejeitar update sem mudança real de status/responsável
         if (dto.status() == TaskStatus.IN_PROGRESS && newAssigneeId != null) {
             boolean wasAlreadyInProgress = task.getStatus() == TaskStatus.IN_PROGRESS
                     && !assigneeChanging;
@@ -124,6 +132,7 @@ public class TaskServiceImpl implements TaskService {
             }
         }
 
+        // Captura estado atual antes de modificar para gerar o diff no histórico
         Map<String, String> before = buildSnapshot(task);
 
         task.setTitle(dto.title());
@@ -143,6 +152,7 @@ public class TaskServiceImpl implements TaskService {
 
         taskRepository.save(task);
 
+        // Registra no histórico apenas os campos que realmente mudaram
         var changer = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new NotFoundException("Error: User not found"));
         taskHistoryService.recordChanges(task, before, buildSnapshot(task), changer);
@@ -160,6 +170,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public List<TaskModel> search(UUID projectId, String q, UUID currentUserId) {
+        // Acesso ao projeto validado antes da busca textual
         projectService.findById(projectId, currentUserId);
         return taskRepository.searchByText(projectId, q);
     }
@@ -169,6 +180,7 @@ public class TaskServiceImpl implements TaskService {
     public TaskReportDto report(UUID projectId, UUID currentUserId) {
         projectService.findById(projectId, currentUserId);
 
+        // LinkedHashMap mantém a ordem de inserção nos mapas do relatório
         Map<String, Long> byStatus = new LinkedHashMap<>();
         taskRepository.countByStatusForProject(projectId)
                 .forEach(row -> byStatus.put(row[0].toString(), (Long) row[1]));
@@ -182,21 +194,22 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public List<TaskHistoryModel> history(UUID projectId, UUID taskId, UUID currentUserId) {
+        // findById já garante que a tarefa pertence ao projeto e que o usuário tem acesso
         findById(projectId, taskId, currentUserId);
         return taskHistoryService.findByTaskId(taskId);
     }
 
-    // -------------------------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------------------------
+    // --- helpers privados ---
 
     private void validateStatusTransition(TaskStatus from, TaskStatus to) {
+        // DONE -> TODO é proibido; DONE -> IN_PROGRESS é permitido para reabrir
         if (from == TaskStatus.DONE && to == TaskStatus.TODO) {
             throw new BusinessException("Error: Transition from DONE to TODO is not allowed");
         }
     }
 
     private void validateCriticalClose(TaskModel task, TaskStatus newStatus, UUID projectId, UUID currentUserId) {
+        // Fechar tarefa CRITICAL exige papel ADMIN — regra de negócio definida no desafio
         if (task.getPriority() == TaskPriority.CRITICAL && newStatus == TaskStatus.DONE
                 && task.getStatus() != TaskStatus.DONE) {
             var memberKey = new ProjectMemberKey(projectId, currentUserId);
@@ -224,6 +237,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private Map<String, String> buildSnapshot(TaskModel task) {
+        // Snapshot em String para facilitar comparação campo a campo no histórico
         Map<String, String> snapshot = new LinkedHashMap<>();
         snapshot.put("title", task.getTitle());
         snapshot.put("description", task.getDescription());
